@@ -6,5 +6,8 @@ test("nodesOf returns bugfix nodes in order", () => {
   assert.deepEqual(nodesOf("bugfix"), ["reproduce", "fix", "verify", "review", "finish"]);
 });
 test("nodesOf returns undefined for unknown workflow", () => {
-  assert.equal(nodesOf("feature"), undefined);
+  assert.equal(nodesOf("nope"), undefined);
+});
+test("nodesOf returns feature nodes in order", () => {
+  assert.deepEqual(nodesOf("feature"), ["spec", "plan", "implement", "verify", "review", "finish"]);
 });

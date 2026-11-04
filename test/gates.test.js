@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTestPath, isCommitPush, isFileWrite, computeGate } from "../lib/gates.js";
+import { isTestPath, isDocPath, isCommitPush, isFileWrite, computeGate } from "../lib/gates.js";
 import { initialState, applyReport } from "../lib/state.js";
 
 const repro = initialState("bugfix");                                    // reproduce
@@ -58,4 +58,21 @@ test("isFileWrite excludes stderr redirect and /dev/null", () => {
   assert.equal(isFileWrite("cmd 2>/dev/null"), false);
   assert.equal(isFileWrite("printf 'x' > src/foo.js"), true);
   assert.equal(isFileWrite("echo 'x' >> log.txt"), true);
+});
+
+const fsSpec = initialState("feature");                                            // spec
+const fsPlan = applyReport(fsSpec, { node: "spec", evidence: {} });               // plan
+const fsImplement = applyReport(fsPlan, { node: "plan", evidence: {} });          // implement
+
+test("feature spec allows doc edit, blocks code edit", () => {
+  assert.equal(computeGate(fsSpec, "edit", ["spec.md"]).deny, false);
+  assert.equal(computeGate(fsSpec, "edit", ["src/x.js"]).deny, true);
+});
+test("feature implement allows code edit", () => {
+  assert.equal(computeGate(fsImplement, "edit", ["src/x.js"]).deny, false);
+});
+test("isDocPath", () => {
+  assert.equal(isDocPath("spec.md"), true);
+  assert.equal(isDocPath("docs/plan.md"), true);
+  assert.equal(isDocPath("src/x.js"), false);
 });
