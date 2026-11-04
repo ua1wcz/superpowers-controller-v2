@@ -1,4 +1,5 @@
 import { registerTools } from "./lib/tools.js";
+import { registerSkill } from "./lib/skill.js";
 import { getState } from "./lib/storage.js";
 import { computeGate } from "./lib/gates.js";
 
@@ -11,6 +12,7 @@ export default {
   id: "superpowers-controller",
   async setup(ctx) {
     await registerTools(ctx);
+    await registerSkill(ctx);
 
     await ctx.permission.hook("evaluate", async (event) => {
       let state = null;
