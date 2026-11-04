@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spStart, spReport, spStatus, spCancel } from "../lib/tools.js";
+import { spStart, spReport, spStatus, spCancel, registerTools } from "../lib/tools.js";
 
 function mockCtx() {
   const store = new Map();
@@ -37,4 +37,16 @@ test("spCancel clears state", async () => {
   await spStart(ctx3).execute({ workflow: "bugfix" }, dir);
   await spCancel(ctx3).execute({}, dir);
   assert.equal((await spStatus(ctx3).execute({}, dir)).content.includes("no active workflow"), true);
+});
+
+test("registerTools adds sp_start/status/report/cancel/dispatch", async () => {
+  const added = [];
+  const ctx = {
+    storage: { get: async () => null, set: async () => {}, remove: async () => {} },
+    session: { create: async () => ({ id: "c" }), prompt: async () => {}, wait: async () => {}, context: async () => [], remove: async () => {} },
+    tool: { transform: async (fn) => fn({ add: (t) => added.push(t) }) },
+  };
+  await registerTools(ctx);
+  const names = added.map((t) => t.name).sort();
+  assert.deepEqual(names, ["sp_cancel", "sp_dispatch", "sp_report", "sp_start", "sp_status"]);
 });

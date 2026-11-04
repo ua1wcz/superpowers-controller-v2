@@ -17,8 +17,14 @@ You drive the superpowers-controller workflows with hard gates.
 ## After sp_start
 
 1. `sp_status` — check the current node.
-2. Do the current node's work (dispatch heavy/independent work through a subagent for isolation).
+2. Do the current node's work through a fresh subagent (`sp_dispatch`) so the node runs in an isolated context.
 3. `sp_report` — complete the node with structured evidence and advance.
+
+## Node isolation (mandatory)
+
+- `verify` and `review` — **always** a fresh subagent (`sp_dispatch`). A fresh, unbiased verifier/reviewer is the point; never self-verify or self-review.
+- Independent/heavy nodes — run them as **parallel** subagents (no shared state, no ordering dependency).
+- Keep the orchestrator context **lean**: nodes report compact `sp_report` evidence; the "walls of text" (files, test output, diffs) stay inside the subagent. Do not paste them back into the orchestrator session.
 
 ## Respect the gates
 

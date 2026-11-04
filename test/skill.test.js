@@ -8,10 +8,13 @@ test("skill has id and mentions nodes/tools/isolation", () => {
   for (const node of ["reproduce", "fix", "verify", "review", "finish", "spec", "plan", "implement", "test", "evidence", "deliver"]) {
     assert.ok(skill.content.includes(node), `mentions node ${node}`);
   }
-  for (const tool of ["sp_status", "sp_start", "sp_report", "sp_cancel"]) {
+  for (const tool of ["sp_status", "sp_start", "sp_report", "sp_cancel", "sp_dispatch"]) {
     assert.ok(skill.content.includes(tool), `mentions tool ${tool}`);
   }
   assert.ok(skill.content.includes("subagent"), "mentions subagent isolation");
+  assert.ok(skill.content.includes("fresh subagent"), "mandates fresh subagent for verify/review");
+  assert.ok(skill.content.includes("PARALLEL"), "mandates parallel subagents for independent nodes");
+  assert.ok(skill.content.includes("LEAN"), "mandates lean orchestrator context");
 });
 
 test("registerSkill adds via skill.transform", async () => {
