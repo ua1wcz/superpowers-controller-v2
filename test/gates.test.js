@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { isTestPath, isCommitPush, computeGate } from "../lib/gates.js";
+import { initialState, applyReport } from "../lib/state.js";
+
+const repro = initialState("bugfix");                                    // reproduce
+const fixing = applyReport(repro, { node: "reproduce", evidence: {} });  // fix
+const verify = applyReport(fixing, { node: "fix", evidence: {} });       // verify
+const reviewing = applyReport(verify, { node: "verify", evidence: {} }); // review
+
+test("no active state never blocks", () => {
+  assert.deepEqual(computeGate(null, "edit", ["src/x.js"]), { deny: false, message: "" });
+});
+test("reproduce blocks non-test edit, allows test edit", () => {
+  assert.equal(computeGate(repro, "edit", ["src/x.js"]).deny, true);
+  assert.equal(computeGate(repro, "edit", ["tests/test_x.py"]).deny, false);
+  assert.equal(computeGate(repro, "edit", ["spec/x_test.rb"]).deny, false);
+  assert.equal(computeGate(repro, "edit", ["__tests__/x.test.js"]).deny, false);
+});
+test("fix allows edits", () => {
+  assert.equal(computeGate(fixing, "edit", ["src/x.js"]).deny, false);
+});
+test("verify/review/finish block edits", () => {
+  assert.equal(computeGate(reviewing, "edit", ["src/x.js"]).deny, true);
+});
+test("review blocks git commit/push via shell", () => {
+  assert.equal(computeGate(reviewing, "shell", ["git commit -m x"]).deny, true);
+  assert.equal(computeGate(reviewing, "shell", ["git status"]).deny, false);
+  assert.equal(computeGate(fixing, "shell", ["git push"]).deny, false); // only gated in review+
+});
+test("isTestPath / isCommitPush", () => {
+  assert.equal(isTestPath("tests/test_x.py"), true);
+  assert.equal(isTestPath("src/x.test.js"), true);
+  assert.equal(isTestPath("src/x.js"), false);
+  assert.equal(isCommitPush("git commit -m x"), true);
+  assert.equal(isCommitPush("git status"), false);
+});
