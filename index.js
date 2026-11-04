@@ -2,10 +2,11 @@ import { registerTools } from "./lib/tools.js";
 import { registerSkill } from "./lib/skill.js";
 import { getState } from "./lib/storage.js";
 import { computeGate } from "./lib/gates.js";
+import { sessionDirectory } from "./lib/state.js";
 
 async function resolveDirectory(ctx, sessionID) {
   const session = await ctx.session.get({ sessionID });
-  return session.directory ?? session.worktree;
+  return sessionDirectory(session);
 }
 
 export default {

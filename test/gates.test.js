@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTestPath, isCommitPush, computeGate } from "../lib/gates.js";
+import { isTestPath, isCommitPush, isFileWrite, computeGate } from "../lib/gates.js";
 import { initialState, applyReport } from "../lib/state.js";
 
 const repro = initialState("bugfix");                                    // reproduce
@@ -51,4 +51,11 @@ test("finish node allows edits and commit/push", () => {
 test("reproduce blocks shell file-write redirect, allows test run", () => {
   assert.equal(computeGate(repro, "shell", ["printf 'x' > src/foo.js"]).deny, true);
   assert.equal(computeGate(repro, "shell", ["pytest tests/test_x.py"]).deny, false);
+});
+
+test("isFileWrite excludes stderr redirect and /dev/null", () => {
+  assert.equal(isFileWrite("cmd 2>&1"), false);
+  assert.equal(isFileWrite("cmd 2>/dev/null"), false);
+  assert.equal(isFileWrite("printf 'x' > src/foo.js"), true);
+  assert.equal(isFileWrite("echo 'x' >> log.txt"), true);
 });

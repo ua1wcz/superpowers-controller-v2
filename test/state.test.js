@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stateKey, initialState, isState, applyReport, transitionAllowed } from "../lib/state.js";
+import { stateKey, initialState, isState, applyReport, transitionAllowed, sessionDirectory } from "../lib/state.js";
 
 test("stateKey encodes directory", () => {
   assert.equal(stateKey("/a/b c"), "state/%2Fa%2Fb%20c");
@@ -28,4 +28,10 @@ test("applyReport rejects non-adjacent node", () => {
 test("isState validates shape", () => {
   assert.equal(isState(initialState("bugfix")), true);
   assert.equal(isState({ workflow: "nope", node: "fix", evidence: {} }), false);
+});
+test("sessionDirectory prefers nested location.directory", () => {
+  assert.equal(sessionDirectory({ id: "s1", location: { directory: "/proj" } }), "/proj");
+  assert.equal(sessionDirectory({ id: "s2", directory: "/top" }), "/top");
+  assert.equal(sessionDirectory({ id: "s3", worktree: "/wt" }), "/wt");
+  assert.equal(sessionDirectory(null), undefined);
 });
