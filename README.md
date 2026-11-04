@@ -44,6 +44,15 @@ Drive it explicitly:
 - `sp_report` — complete the current node with evidence and advance
 - `sp_cancel` — cancel and clear state
 
+### Auto-invoke (optional orchestrator agent)
+
+By default the controller is opt-in (you call `sp_start` explicitly). To get the "say 'fix this' and it runs the workflow automatically" behavior, install the orchestrator agent:
+
+1. Copy `agents/superpowers-agent.md` to `~/.config/opencode/agent/`.
+2. Set `"default_agent": "superpowers-agent"` in `~/.config/opencode/opencode.jsonc`.
+
+The agent classifies the request (bugfix / feature / qa-slice) and starts the workflow automatically.
+
 ## Development
 
 ```bash
