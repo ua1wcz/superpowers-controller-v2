@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spStart, spReport, spStatus, spCancel, registerTools } from "../lib/tools.js";
+import { spStart, spReport, spStatus, spCancel, spBoard, registerTools } from "../lib/tools.js";
 
 function mockCtx() {
   const store = new Map();
@@ -39,7 +39,7 @@ test("spCancel clears state", async () => {
   assert.equal((await spStatus(ctx3).execute({}, dir)).content.includes("no active workflow"), true);
 });
 
-test("registerTools adds sp_start/status/report/cancel/dispatch", async () => {
+test("registerTools adds sp_start/status/report/cancel/dispatch/board", async () => {
   const added = [];
   const ctx = {
     storage: { get: async () => null, set: async () => {}, remove: async () => {} },
@@ -48,5 +48,29 @@ test("registerTools adds sp_start/status/report/cancel/dispatch", async () => {
   };
   await registerTools(ctx);
   const names = added.map((t) => t.name).sort();
-  assert.deepEqual(names, ["sp_cancel", "sp_dispatch", "sp_report", "sp_start", "sp_status"]);
+  assert.deepEqual(names, ["sp_board", "sp_cancel", "sp_dispatch", "sp_report", "sp_start", "sp_status"]);
+});
+
+test("spStatus renders board by default, JSON when navigation is none", async () => {
+  const ctxBoard = mockCtx();
+  await spStart(ctxBoard).execute({ workflow: "bugfix" }, dir);
+  const boardOut = await spStatus(ctxBoard).execute({}, dir);
+  assert.ok(boardOut.content.includes("superpowers board"), "default board rendering");
+  assert.ok(boardOut.content.includes("current"), "board marks current node");
+
+  const ctxNone = mockCtx();
+  ctxNone.options = { navigation: "none" };
+  await spStart(ctxNone).execute({ workflow: "bugfix" }, dir);
+  const jsonOut = await spStatus(ctxNone).execute({}, dir);
+  assert.ok(jsonOut.content.includes('"workflow"'), "none mode returns JSON summary");
+  assert.ok(jsonOut.content.includes('"reproduce"'), "none mode includes node");
+});
+
+test("spBoard always renders the board, and shows no-workflow when empty", async () => {
+  const ctx = mockCtx();
+  assert.equal((await spBoard(ctx).execute({}, dir)).content, "no active workflow");
+  await spStart(ctx).execute({ workflow: "feature" }, dir);
+  const out = await spBoard(ctx).execute({}, dir);
+  assert.ok(out.content.includes("superpowers board"));
+  assert.ok(out.content.includes("feature"));
 });

@@ -16,8 +16,9 @@ Each node has a gate: it defines which file kinds may be edited (`any` / `test` 
 
 - **State** — `ctx.storage` keyed by project directory, so a workflow resumes where you stopped and parallel worktrees stay isolated.
 - **Hard gates** — `ctx.permission.hook("evaluate")` → `effect: "deny"` at the action level (not tool level), so the model can't work around an edit block by switching tools.
-- **Node isolation** — each node's work runs in a fresh `subagent` (child session).
-- **Tools** — `sp_start` / `sp_status` / `sp_report` / `sp_cancel` drive the workflow; the plugin enforces transitions and gates.
+- **Node isolation** — each node's work runs in a fresh sub-session (`sp_dispatch`) that shares the working directory, so the directory-keyed gates still apply. `verify`/`review` always use a fresh subagent; independent nodes run in parallel.
+- **Navigation** — `sp_status` renders a board (node list + status + progress + expandable evidence) or plain text, switched by config.
+- **Tools** — `sp_start` / `sp_status` / `sp_report` / `sp_cancel` / `sp_dispatch` / `sp_board` drive the workflow; the plugin enforces transitions and gates.
 
 ## Install
 
@@ -33,6 +34,37 @@ Add the plugin to `~/.config/opencode/opencode.jsonc`:
 
 Config changes apply without a restart (OpenCode watches config files).
 
+## Configuration
+
+Pass plugin options to select the navigation mode and node-isolation policy:
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "/path/to/superpowers-controller-v2",
+      "options": {
+        "navigation": "board",           // "board" | "tui" | "none" (default "board")
+        "nodeIsolation": {
+          "verify": "subagent",          // "subagent" | "inline"
+          "review": "subagent",
+          "parallel": true
+        }
+      }
+    }
+  ]
+}
+```
+
+- `navigation: "board"` (default) — `sp_status` renders a board: node list with
+  status (done / current / pending), a progress timeline, and each completed
+  node's evidence behind an expandable `<details>` block. `sp_board` always
+  renders this board regardless of the setting.
+- `navigation: "none"` — `sp_status` prints a compact text/JSON summary.
+- `navigation: "tui"` — reserved for a full interactive TUI (hotkeys/arrows);
+  it currently renders the same board. Full TUI is a separate, deferred piece of
+  work.
+
 ## Usage
 
 Ask for a bugfix / feature / QA slice, and the controller drives the workflow. The `superpowers-controller` skill documents the nodes.
@@ -40,9 +72,11 @@ Ask for a bugfix / feature / QA slice, and the controller drives the workflow. T
 Drive it explicitly:
 
 - `sp_start` — begin or resume a workflow (`bugfix` | `feature` | `qa-slice`)
-- `sp_status` — show the current node and evidence
+- `sp_status` — show the current node and evidence (board or text, per config)
 - `sp_report` — complete the current node with evidence and advance
 - `sp_cancel` — cancel and clear state
+- `sp_dispatch` — run a task in a fresh sub-session (isolated context) sharing this directory
+- `sp_board` — render the workflow board
 
 ### Auto-invoke (optional orchestrator agent)
 

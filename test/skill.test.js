@@ -8,7 +8,7 @@ test("skill has id and mentions nodes/tools/isolation", () => {
   for (const node of ["reproduce", "fix", "verify", "review", "finish", "spec", "plan", "implement", "test", "evidence", "deliver"]) {
     assert.ok(skill.content.includes(node), `mentions node ${node}`);
   }
-  for (const tool of ["sp_status", "sp_start", "sp_report", "sp_cancel", "sp_dispatch"]) {
+  for (const tool of ["sp_status", "sp_start", "sp_report", "sp_cancel", "sp_dispatch", "sp_board"]) {
     assert.ok(skill.content.includes(tool), `mentions tool ${tool}`);
   }
   assert.ok(skill.content.includes("subagent"), "mentions subagent isolation");
