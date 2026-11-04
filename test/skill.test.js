@@ -5,7 +5,7 @@ import { registerSkill, controllerSkill, CONTROLLER_SKILL_ID } from "../lib/skil
 test("skill has id and mentions nodes/tools/isolation", () => {
   const skill = controllerSkill();
   assert.equal(skill.id, CONTROLLER_SKILL_ID);
-  for (const node of ["reproduce", "fix", "verify", "review", "finish", "spec", "plan", "implement"]) {
+  for (const node of ["reproduce", "fix", "verify", "review", "finish", "spec", "plan", "implement", "test", "evidence", "deliver"]) {
     assert.ok(skill.content.includes(node), `mentions node ${node}`);
   }
   for (const tool of ["sp_status", "sp_start", "sp_report", "sp_cancel"]) {

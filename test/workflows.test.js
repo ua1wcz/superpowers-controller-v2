@@ -11,3 +11,6 @@ test("nodesOf returns undefined for unknown workflow", () => {
 test("nodesOf returns feature nodes in order", () => {
   assert.deepEqual(nodesOf("feature"), ["spec", "plan", "implement", "verify", "review", "finish"]);
 });
+test("nodesOf returns qa-slice nodes in order", () => {
+  assert.deepEqual(nodesOf("qa-slice"), ["test", "verify", "evidence", "review", "deliver", "finish"]);
+});

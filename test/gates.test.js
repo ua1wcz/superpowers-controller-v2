@@ -76,3 +76,16 @@ test("isDocPath", () => {
   assert.equal(isDocPath("docs/plan.md"), true);
   assert.equal(isDocPath("src/x.js"), false);
 });
+
+const qaTest = initialState("qa-slice");                                              // test
+const qaVerify = applyReport(qaTest, { node: "test", evidence: {} });                // verify
+const qaEvidence = applyReport(qaVerify, { node: "verify", evidence: {} });          // evidence
+
+test("qa-slice test node allows test edit, blocks code edit", () => {
+  assert.equal(computeGate(qaTest, "edit", ["tests/test_x.py"]).deny, false);
+  assert.equal(computeGate(qaTest, "edit", ["src/x.js"]).deny, true);
+});
+test("qa-slice evidence node allows doc edit, blocks code edit", () => {
+  assert.equal(computeGate(qaEvidence, "edit", ["evidence.md"]).deny, false);
+  assert.equal(computeGate(qaEvidence, "edit", ["src/x.js"]).deny, true);
+});
