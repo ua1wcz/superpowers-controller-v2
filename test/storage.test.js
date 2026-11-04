@@ -27,3 +27,8 @@ test("clear removes state", async () => {
   await clearState(ctx, "/proj");
   assert.equal(await getState(ctx, "/proj"), null);
 });
+test("getState returns null for invalid persisted state", async () => {
+  const ctx = mockCtx();
+  await ctx.storage.set("state/" + encodeURIComponent("/proj"), { garbage: true });
+  assert.equal(await getState(ctx, "/proj"), null);
+});

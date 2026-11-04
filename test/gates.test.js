@@ -7,6 +7,7 @@ const repro = initialState("bugfix");                                    // repr
 const fixing = applyReport(repro, { node: "reproduce", evidence: {} });  // fix
 const verify = applyReport(fixing, { node: "fix", evidence: {} });       // verify
 const reviewing = applyReport(verify, { node: "verify", evidence: {} }); // review
+const finished = applyReport(reviewing, { node: "review", evidence: {} }); // finish
 
 test("no active state never blocks", () => {
   assert.deepEqual(computeGate(null, "edit", ["src/x.js"]), { deny: false, message: "" });
@@ -34,4 +35,20 @@ test("isTestPath / isCommitPush", () => {
   assert.equal(isTestPath("src/x.js"), false);
   assert.equal(isCommitPush("git commit -m x"), true);
   assert.equal(isCommitPush("git status"), false);
+});
+
+test("computeGate handles string resources (shell command string)", () => {
+  assert.equal(computeGate(reviewing, "shell", "git commit -m x").deny, true);
+  assert.equal(computeGate(reviewing, "shell", "git status").deny, false);
+  assert.equal(computeGate(repro, "edit", "src/x.js").deny, true);
+});
+
+test("finish node allows edits and commit/push", () => {
+  assert.equal(computeGate(finished, "edit", ["src/x.js"]).deny, false);
+  assert.equal(computeGate(finished, "shell", ["git commit -m x"]).deny, false);
+});
+
+test("reproduce blocks shell file-write redirect, allows test run", () => {
+  assert.equal(computeGate(repro, "shell", ["printf 'x' > src/foo.js"]).deny, true);
+  assert.equal(computeGate(repro, "shell", ["pytest tests/test_x.py"]).deny, false);
 });

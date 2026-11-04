@@ -57,8 +57,8 @@
   - `ctx.storage.set/get` — durable JSON, работает.
   - `ctx.session.hook("context")` — работает.
   - `ctx.app.version`, `ctx.location.directory` — доступны.
-  - Событие `permission.evaluate` содержит `resources`: для `edit` — массив путей
-    файлов, для `shell` — строку команды. → path/command-предикаты гейтов возможны.
+  - Событие `permission.evaluate` содержит `resources`: массив — для `edit` пути
+    файлов, для `shell` одна строка команды. → path/command-предикаты гейтов возможны.
   - Событие `permission.evaluate` содержит `sessionID` и `source`
     (`{type:"tool", messageID, id}`). → гейты можно скоупить на конкретную подсессию.
 - Карта permission-action (вскрыта спайком):
@@ -186,6 +186,6 @@ Deny вычисляется из `node` + `action` + `resources` + `sessionID`.
 - `permission.hook("evaluate")` → `deny edit` блокирует `write` (модель обошла через
   `shell`, т.к. deny не покрывал `shell`).
 - Вывод: блокировать полный набор action'ов (`edit`, `shell`), а не отдельные тулы.
-- `permission.evaluate` отдаёт `resources` (пути для `edit`, команду для `shell`)
+- `permission.evaluate` отдаёт `resources` (массив: пути для `edit`, одну строку команды для `shell`)
   и `sessionID`/`source`.
 - `ctx.storage` roundtrip OK; `ctx.session.hook("context")` OK; `app.version=2.2.0`.
