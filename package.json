@@ -1,0 +1,10 @@
+{
+  "name": "superpowers-controller-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal OpenCode V2 controller: bugfix workflow with hard permission gates, per-worktree state, sp_* tools.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
