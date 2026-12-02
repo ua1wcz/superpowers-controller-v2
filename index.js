@@ -1,3 +1,4 @@
+import { registerNodeAgents } from "./lib/agents.js";
 import { registerTools } from "./lib/tools.js";
 import { registerSkill } from "./lib/skill.js";
 import { getState } from "./lib/storage.js";
@@ -12,6 +13,7 @@ async function resolveDirectory(ctx, sessionID) {
 export default {
   id: "superpowers-controller",
   async setup(ctx) {
+    await registerNodeAgents(ctx);
     await registerTools(ctx);
     await registerSkill(ctx);
 
