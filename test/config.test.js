@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeConfig, resolveConfig } from "../lib/config.js";
+import { normalizeConfig, resolveConfig, resolveAgentForNode, DEFAULT_CONFIG } from "../lib/config.js";
 
-test("normalizeConfig defaults to board + subagent isolation", () => {
+test("normalizeConfig defaults to board + subagent isolation + nodeAgents", () => {
   assert.deepEqual(normalizeConfig({}), {
     navigation: "board",
     nodeIsolation: { verify: "subagent", review: "subagent", parallel: true },
+    nodeAgents: DEFAULT_CONFIG.nodeAgents,
   });
 });
 
@@ -37,4 +38,38 @@ test("resolveConfig reads ctx.options and tolerates missing ctx", () => {
   assert.equal(resolveConfig({ options: { navigation: "none" } }).navigation, "none");
   assert.equal(resolveConfig({}).navigation, "board");
   assert.equal(resolveConfig(undefined).navigation, "board");
+});
+
+test("nodeAgents defaults resolve each node to its agent", () => {
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "bugfix", "reproduce"), "sp-repro");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "bugfix", "fix"), "sp-impl");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "bugfix", "verify"), "sp-review");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "bugfix", "review"), "sp-review");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "bugfix", "finish"), "sp-mech");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "feature", "spec"), "sp-impl");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "feature", "plan"), "sp-impl");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "feature", "implement"), "sp-impl");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "qa-slice", "test"), "sp-mech");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "qa-slice", "evidence"), "sp-mech");
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "qa-slice", "deliver"), "sp-mech");
+});
+
+test("normalizeConfig merges partial nodeAgents overrides onto defaults", () => {
+  const config = normalizeConfig({ nodeAgents: { fix: "sp-other" } });
+  assert.equal(config.nodeAgents.fix, "sp-other");
+  assert.equal(config.nodeAgents.reproduce, "sp-repro", "untouched node keeps its default");
+});
+
+test("normalizeConfig drops non-string nodeAgents values", () => {
+  const config = normalizeConfig({
+    nodeAgents: { fix: 42, verify: null, review: "sp-review", evidence: undefined },
+  });
+  assert.equal(config.nodeAgents.review, "sp-review", "string value kept");
+  assert.equal(config.nodeAgents.fix, "sp-impl", "number dropped -> default");
+  assert.equal(config.nodeAgents.verify, "sp-review", "null dropped -> default");
+});
+
+test("resolveAgentForNode returns undefined for an unknown node", () => {
+  assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "bugfix", "bogus"), undefined);
+  assert.equal(resolveAgentForNode(normalizeConfig({}), "bugfix", "bogus"), undefined);
 });
