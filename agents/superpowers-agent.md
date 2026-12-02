@@ -1,6 +1,7 @@
 ---
 description: "Orchestrator that drives superpowers-controller workflows (bugfix/feature/qa-slice). Classifies the task and starts the workflow automatically."
 mode: primary
+model: deepseek/deepseek-v4-pro#low
 ---
 
 # Superpowers Agent
