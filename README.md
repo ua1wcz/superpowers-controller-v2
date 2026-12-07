@@ -17,7 +17,7 @@ Each node has a gate: it defines which file kinds may be edited (`any` / `test` 
 - **State** — `ctx.storage` keyed by project directory, so a workflow resumes where you stopped and parallel worktrees stay isolated.
 - **Hard gates** — `ctx.permission.hook("evaluate")` → `effect: "deny"` at the action level (not tool level), so the model can't work around an edit block by switching tools.
 - **Node isolation** — each node's work runs in a fresh sub-session (`sp_dispatch`) that shares the working directory, so the directory-keyed gates still apply. `verify`/`review` always use a fresh subagent; independent nodes run in parallel.
-- **Navigation** — `sp_status` renders a board (node list + status + progress + expandable evidence) or plain text, switched by config.
+- **Navigation** — `sp_status` renders a board (node list + status + progress + compact one-line evidence) or plain text, switched by config.
 - **Tools** — `sp_start` / `sp_status` / `sp_report` / `sp_cancel` / `sp_dispatch` / `sp_board` drive the workflow; the plugin enforces transitions and gates.
 
 ## Install
@@ -58,8 +58,12 @@ Pass plugin options to select the navigation mode and node-isolation policy:
 
 - `navigation: "board"` (default) — `sp_status` renders a board: node list with
   status (done / current / pending), a progress timeline, and each completed
-  node's evidence behind an expandable `<details>` block. `sp_board` always
-  renders this board regardless of the setting.
+  node's evidence as a compact one-line summary (the node's `verdict`/`summary`,
+  up to ~160 chars). When a node's evidence carries a saved report path, that
+  path is appended to the line; the full report text lives on disk under
+  `.superpowers/reports/<workflow>/<node>-*.md` (written by `sp_dispatch` when a
+  result exceeds `maxChars`). `sp_board` always renders this board regardless of
+  the setting.
 - `navigation: "none"` — `sp_status` prints a compact text/JSON summary.
 - `navigation: "tui"` — reserved for a full interactive TUI (hotkeys/arrows);
   it currently renders the same board. Full TUI is a separate, deferred piece of
