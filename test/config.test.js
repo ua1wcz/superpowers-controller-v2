@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeConfig, resolveConfig, resolveAgentForNode, DEFAULT_CONFIG } from "../lib/config.js";
+import { normalizeConfig, resolveConfig, resolveAgentForNode, DEFAULT_CONFIG, setNodeAgentsRegistered } from "../lib/config.js";
 
 test("normalizeConfig defaults to board + subagent isolation + nodeAgents", () => {
   assert.deepEqual(normalizeConfig({}), {
@@ -72,4 +72,12 @@ test("normalizeConfig drops non-string nodeAgents values", () => {
 test("resolveAgentForNode returns undefined for an unknown node", () => {
   assert.equal(resolveAgentForNode(DEFAULT_CONFIG, "bugfix", "bogus"), undefined);
   assert.equal(resolveAgentForNode(normalizeConfig({}), "bugfix", "bogus"), undefined);
+});
+
+test("resolveConfig disables node routing when registration failed", () => {
+  setNodeAgentsRegistered(false);
+  const config = resolveConfig({});
+  assert.deepEqual(config.nodeAgents, {}, "nodeAgents emptied when registration failed");
+  assert.equal(resolveAgentForNode(config, "bugfix", "verify"), undefined, "no sp-* agent selected");
+  setNodeAgentsRegistered(true); // reset for other tests
 });

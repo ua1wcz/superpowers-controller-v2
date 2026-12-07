@@ -4,6 +4,7 @@ import { registerSkill } from "./lib/skill.js";
 import { getState } from "./lib/storage.js";
 import { computeGate } from "./lib/gates.js";
 import { sessionDirectory } from "./lib/state.js";
+import { setNodeAgentsRegistered } from "./lib/config.js";
 
 async function resolveDirectory(ctx, sessionID) {
   const session = await ctx.session.get({ sessionID });
@@ -16,10 +17,13 @@ export default {
     // Node-agent routing is non-critical: if registration fails (e.g.
     // ctx.agent.transform rejects), the controller's tools and — crucially —
     // its permission gate must still come up, otherwise the workflow gates are
-    // left unenforced. Isolate the failure and surface it to the operator.
+    // left unenforced. Isolate the failure and surface it to the operator, and
+    // disable node routing so dispatch falls back to parent-model inheritance
+    // rather than selecting unregistered sp-* agents.
     try {
       await registerNodeAgents(ctx);
     } catch (err) {
+      setNodeAgentsRegistered(false);
       console.error("[superpowers-controller] node-agent registration failed:", err);
     }
     await registerTools(ctx);
