@@ -237,6 +237,8 @@ test("applyCap writes a long result to a report file and truncates with a marker
     const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 200 });
 
     assert.ok(out.length <= 200, "returned string is within maxChars (marker included in the cap)");
+    assert.ok(out.startsWith("x"), "inline output retains the result prefix");
+    assert.ok(out.indexOf("[truncated; full report:") > 0, "the marker follows an inline prefix");
     const m = out.match(/\[truncated; full report: (.+)\]$/);
     assert.ok(m, "marker carries the report path");
 
@@ -370,8 +372,8 @@ test("resolveMaxChars clamps a positive fractional value to at least 1", () => {
 
 test("applyCap writes report files with restrictive 0600 permissions", (t) => {
   withTempDir(t, (dir) => {
-    const long = "m".repeat(200);
-    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+    const long = "m".repeat(500);
+    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 200 });
     const m = out.match(/\[truncated; full report: (.+)\]$/);
     assert.ok(m, "marker present");
     const mode = statSync(path.join(dir, m[1])).mode & 0o777;
@@ -389,16 +391,24 @@ test("applyCap refuses to write through a symlinked .superpowers (symlink escape
     const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
 
     assert.ok(out.endsWith(long), "full result preserved inline (nothing written through the symlink)");
-    const leaked = readdirSync(outside, { recursive: true }).filter((f) => f.endsWith(".md"));
-    assert.equal(leaked.length, 0, "no report file leaked outside the project through the symlink");
+    assert.equal(readdirSync(outside).length, 0, "no directories or files created in the symlink target");
+  });
+});
+
+test("applyCap never exceeds maxChars even when the marker is longer than the cap", (t) => {
+  withTempDir(t, (dir) => {
+    const long = "z".repeat(500);
+    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 10 });
+    assert.ok(out.length <= 10, "returned string respects a cap smaller than the marker");
+    assert.equal(out, "z".repeat(10), "returns a plain capped prefix when the marker cannot fit");
   });
 });
 
 test("applyCap gives concurrent dispatches distinct report paths", (t) => {
   withTempDir(t, (dir) => {
-    const long = "c".repeat(200);
-    const a = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
-    const b = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+    const long = "c".repeat(500);
+    const a = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 200 });
+    const b = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 200 });
 
     const pa = a.match(/\[truncated; full report: (.+)\]$/)[1];
     const pb = b.match(/\[truncated; full report: (.+)\]$/)[1];
