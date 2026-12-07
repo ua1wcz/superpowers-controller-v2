@@ -59,11 +59,19 @@ RTK; дедуп каталога скиллов; перенос `superpowers-gat
 - `sp_dispatch` input-schema: `task` (required), `title?`, `agent?`, `model?` ({providerID,id}),
   `maxChars?` (число, дефолт 8000).
 - **Cap:** если длина результата > `maxChars`:
-  - полный текст пишется в `.superpowers/reports/<workflowId>/<node>-<timestamp>.md`
+  - полный текст пишется в `.superpowers/reports/<workflowId>/<node>-<timestamp>-<uuid>.md`
     (workflowId/node берутся из текущего state; `.superpowers/` уже в .gitignore);
-  - возвращается: первые `maxChars` символов + маркер
-    `\n\n[truncated; full report: <path>]`.
+    запись — эксклюзивным созданием (`O_EXCL`) с правами `0600` и защитой от
+    симлинк-побега (симлинк-компоненты пути отчёта отклоняются).
+  - возвращается ограниченная строка, где **маркер считается внутри `maxChars`**:
+    первые `maxChars − <длина маркера>` символов + маркер
+    `\n\n[truncated; full report: <path>]`. Если `maxChars` меньше самого маркера,
+    возвращается простой усечённый префикс из `maxChars` символов (без маркера),
+    чтобы никогда не превышать лимит.
   - Результат ≤ maxChars возвращается как есть.
+  - Если запись отчёта не удалась (права / диск полон / симлинк), возвращается
+    полный результат inline с префиксом `[report write failed; full result inline]`
+    (данные не теряются, сбой не замалчивается).
 - `create` и `switchModel` держать ВНУТРИ try (сейчас create вне try — при ошибке
   сессия не удаляется).
 
