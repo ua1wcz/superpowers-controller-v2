@@ -13,7 +13,15 @@ async function resolveDirectory(ctx, sessionID) {
 export default {
   id: "superpowers-controller",
   async setup(ctx) {
-    await registerNodeAgents(ctx);
+    // Node-agent routing is non-critical: if registration fails (e.g.
+    // ctx.agent.transform rejects), the controller's tools and — crucially —
+    // its permission gate must still come up, otherwise the workflow gates are
+    // left unenforced. Isolate the failure and surface it to the operator.
+    try {
+      await registerNodeAgents(ctx);
+    } catch (err) {
+      console.error("[superpowers-controller] node-agent registration failed:", err);
+    }
     await registerTools(ctx);
     await registerSkill(ctx);
 

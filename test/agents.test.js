@@ -24,6 +24,7 @@ test("registerNodeAgents upserts each node agent via ctx.agent.transform", async
     agent: {
       transform: async (fn) => {
         fn({
+          get: (id) => updated.get(id),
           update: (id, edit) => {
             const agent = updated.get(id) ?? {};
             edit(agent);
@@ -36,7 +37,9 @@ test("registerNodeAgents upserts each node agent via ctx.agent.transform", async
 
   await registerNodeAgents(ctx);
 
-  assert.deepEqual([...updated.keys()].sort(), ["sp-impl", "sp-mech", "sp-repro", "sp-review", "superpowers-agent"]);
+  // The orchestrator patch is skipped when superpowers-agent is absent (see the
+  // dedicated test), so only the four node agents are created here.
+  assert.deepEqual([...updated.keys()].sort(), ["sp-impl", "sp-mech", "sp-repro", "sp-review"]);
   for (const [id, def] of Object.entries(NODE_AGENT_DEFS)) {
     assert.equal(updated.get(id).mode, "subagent", `${id} mode`);
     assert.deepEqual(updated.get(id).model, {
@@ -46,6 +49,28 @@ test("registerNodeAgents upserts each node agent via ctx.agent.transform", async
     }, `${id} model`);
     assert.equal(updated.get(id).description, def.description, `${id} description`);
   }
+});
+
+test("registerNodeAgents does not create superpowers-agent when it is absent", async () => {
+  const updated = new Map();
+  const ctx = {
+    agent: {
+      transform: async (fn) => {
+        fn({
+          get: (id) => updated.get(id),
+          update: (id, edit) => {
+            const agent = updated.get(id) ?? {};
+            edit(agent);
+            updated.set(id, agent);
+          },
+        });
+      },
+    },
+  };
+
+  await registerNodeAgents(ctx);
+
+  assert.equal(updated.has("superpowers-agent"), false, "no bare orchestrator is upserted when absent");
 });
 
 test("registerNodeAgents patches superpowers-agent model to Pro#low without touching mode/system/description", async () => {
@@ -60,6 +85,7 @@ test("registerNodeAgents patches superpowers-agent model to Pro#low without touc
     agent: {
       transform: async (fn) => {
         fn({
+          get: (id) => updated.get(id),
           update: (id, edit) => {
             const agent = updated.get(id) ?? {};
             edit(agent);
