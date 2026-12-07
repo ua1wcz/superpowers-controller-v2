@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync, statSync, symlinkSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { dispatchNode, extractAssistantText, applyCap, spDispatch, DEFAULT_DISPATCH_MODEL } from "../lib/dispatch.js";
+import { dispatchNode, extractAssistantText, applyCap, spDispatch, DEFAULT_DISPATCH_MODEL, resolveMaxChars } from "../lib/dispatch.js";
 
 function mockSessionCtx({
   contextResult,
@@ -130,7 +130,7 @@ test("dispatchNode: with agent, switchAgent is called and switchModel is NOT", a
   assert.ok(!calls.some((c) => c[0] === "switchModel"), "switchModel must not run when an agent is set");
 });
 
-test("dispatchNode: with agent AND explicit model, switchModel is still NOT called (agent decides)", async () => {
+test("dispatchNode: with agent AND explicit model, both switchAgent and switchModel run", async () => {
   const { session, calls } = mockSessionCtx();
   const result = await dispatchNode({ session }, "/proj", "task", {
     agent: "sp-review",
@@ -139,10 +139,13 @@ test("dispatchNode: with agent AND explicit model, switchModel is still NOT call
 
   assert.equal(result, "done-result");
   assert.deepEqual(calls.map((c) => c[0]), [
-    "create", "switchAgent", "prompt", "wait", "context", "remove",
+    "create", "switchAgent", "switchModel", "prompt", "wait", "context", "remove",
   ]);
   assert.deepEqual(calls[1], ["switchAgent", { sessionID: "child-1", agent: "sp-review" }]);
-  assert.ok(!calls.some((c) => c[0] === "switchModel"), "the agent owns its model; switchModel must not run");
+  assert.deepEqual(calls[2], ["switchModel", {
+    sessionID: "child-1",
+    model: { providerID: "deepseek", id: "deepseek-v4-pro" },
+  }]);
 });
 
 test("dispatchNode: without agent/model inherits the parent session model", async () => {
@@ -230,10 +233,10 @@ test("dispatchNode: a post-create switch failure still removes the session", asy
 
 test("applyCap writes a long result to a report file and truncates with a marker", (t) => {
   withTempDir(t, (dir) => {
-    const long = "x".repeat(200);
-    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+    const long = "x".repeat(500);
+    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 200 });
 
-    assert.ok(out.startsWith("x".repeat(100)), "truncated to maxChars");
+    assert.ok(out.length <= 200, "returned string is within maxChars (marker included in the cap)");
     const m = out.match(/\[truncated; full report: (.+)\]$/);
     assert.ok(m, "marker carries the report path");
 
@@ -253,12 +256,14 @@ test("applyCap returns short results unchanged and writes no file", (t) => {
   });
 });
 
-test("applyCap returns the full result if the write fails (never lose data)", (t) => {
+test("applyCap returns the full result with a warning if the write fails (never lose data)", (t) => {
   withTempDir(t, (dir) => {
     const long = "y".repeat(200);
     // Make ".superpowers" a plain file so mkdirSync of ".superpowers/reports/..." throws.
     writeFileSync(path.join(dir, ".superpowers"), "block");
-    assert.equal(applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 }), long);
+    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+    assert.ok(out.endsWith(long), "full result preserved inline");
+    assert.ok(out.startsWith("[report write failed"), "write failure is surfaced to the caller");
   });
 });
 
@@ -323,7 +328,7 @@ test("spDispatch treats maxChars <= 0 as the 8000 default", async (t) => {
     const m = out.content.match(/\[truncated; full report: (.+)\]$/);
     assert.ok(m, `marker present for maxChars=${maxChars}`);
     assert.equal(readFileSync(path.join(dir, m[1]), "utf8"), long, `full text saved for maxChars=${maxChars}`);
-    assert.ok(out.content.startsWith("a".repeat(8000)), `capped at default 8000 for maxChars=${maxChars}`);
+    assert.ok(out.content.length <= 8000, `capped at default 8000 for maxChars=${maxChars}`);
   }
 });
 
@@ -348,4 +353,57 @@ test("spDispatch: explicit input.agent takes priority over nodeAgents", async ()
 
   const switchAgent = calls.find((c) => c[0] === "switchAgent");
   assert.deepEqual(switchAgent[1], { sessionID: "child-1", agent: "sp-custom" });
+});
+
+test("resolveMaxChars clamps a positive fractional value to at least 1", () => {
+  assert.equal(resolveMaxChars(0.5), 1, "positive < 1 floors then clamps to 1");
+  assert.equal(resolveMaxChars(0.0001), 1, "tiny positive clamps to 1");
+  assert.equal(resolveMaxChars(1), 1);
+  assert.equal(resolveMaxChars(100.9), 100, "floors fractional values >= 1");
+  assert.equal(resolveMaxChars(8000), 8000);
+  assert.equal(resolveMaxChars(0), 8000, "0 falls back to default");
+  assert.equal(resolveMaxChars(-5), 8000, "negative falls back to default");
+  assert.equal(resolveMaxChars(undefined), 8000);
+  assert.equal(resolveMaxChars(NaN), 8000);
+  assert.equal(resolveMaxChars("10"), 10, "numeric strings are coerced");
+});
+
+test("applyCap writes report files with restrictive 0600 permissions", (t) => {
+  withTempDir(t, (dir) => {
+    const long = "m".repeat(200);
+    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+    const m = out.match(/\[truncated; full report: (.+)\]$/);
+    assert.ok(m, "marker present");
+    const mode = statSync(path.join(dir, m[1])).mode & 0o777;
+    assert.equal(mode, 0o600, "report is private (0600), not world-readable");
+  });
+});
+
+test("applyCap refuses to write through a symlinked .superpowers (symlink escape)", (t) => {
+  withTempDir(t, (dir) => {
+    const outside = mkdtempSync(path.join(tmpdir(), "symlink-target-"));
+    t.after(() => rmSync(outside, { recursive: true, force: true }));
+    symlinkSync(outside, path.join(dir, ".superpowers"));
+
+    const long = "s".repeat(200);
+    const out = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+
+    assert.ok(out.endsWith(long), "full result preserved inline (nothing written through the symlink)");
+    const leaked = readdirSync(outside, { recursive: true }).filter((f) => f.endsWith(".md"));
+    assert.equal(leaked.length, 0, "no report file leaked outside the project through the symlink");
+  });
+});
+
+test("applyCap gives concurrent dispatches distinct report paths", (t) => {
+  withTempDir(t, (dir) => {
+    const long = "c".repeat(200);
+    const a = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+    const b = applyCap(long, { directory: dir, workflow: "bugfix", node: "reproduce", maxChars: 100 });
+
+    const pa = a.match(/\[truncated; full report: (.+)\]$/)[1];
+    const pb = b.match(/\[truncated; full report: (.+)\]$/)[1];
+    assert.notEqual(pa, pb, "two dispatches never share a report path");
+    assert.equal(readFileSync(path.join(dir, pa), "utf8"), long);
+    assert.equal(readFileSync(path.join(dir, pb), "utf8"), long);
+  });
 });
