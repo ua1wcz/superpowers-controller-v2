@@ -84,3 +84,28 @@ test("renderBoard covers all workflows", () => {
     assert.ok(out.includes("current"), `board ${wf} marks current`);
   }
 });
+
+test("renderBoard collapses multi-line verdict into one compact line", () => {
+  const s = initialState("bugfix");
+  const fixing = applyReport(s, {
+    node: "reproduce",
+    evidence: { verdict: "line one\nline two\nline three" },
+  });
+  const out = renderBoard(fixing);
+
+  const line = out.split("\n").find((l) => l.startsWith("- reproduce: "));
+  assert.ok(line, "evidence line present");
+  assert.ok(!line.includes("\n"), "no raw newline remains in the summary");
+  assert.ok(line.includes("line one line two line three"), "newlines collapsed to spaces");
+});
+
+test("renderBoard does not treat the output field as a report path", () => {
+  const s = initialState("bugfix");
+  const fixing = applyReport(s, {
+    node: "reproduce",
+    evidence: { verdict: "fails", output: "some stdout result text\nhere" },
+  });
+  const out = renderBoard(fixing);
+
+  assert.ok(!out.includes("отчёт:"), "output text is not shown as a report link");
+});
